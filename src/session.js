@@ -15,18 +15,19 @@ let revision = 0;
 
 if (auth) onIdTokenChanged(auth, async (user) => {
   const current = ++revision;
-  if (user?.uid === account.value?.uid && ready.value) return;
-  ready.value = false;
-  unsubscribe.forEach((stop) => stop());
-  unsubscribe = [];
-  allChats.value = [];
-  unread.value = {};
-  chatError.value = '';
+  if (user?.uid !== account.value?.uid) ready.value = false;
   try {
     const token = user && await user.getIdTokenResult();
     if (current !== revision) return;
+    const admin = token?.claims.admin === true;
+    if (user?.uid === account.value?.uid && admin === isAdmin.value && ready.value) return;
+    unsubscribe.forEach((stop) => stop());
+    unsubscribe = [];
+    allChats.value = [];
+    unread.value = {};
+    chatError.value = '';
     account.value = user;
-    isAdmin.value = token?.claims.admin === true;
+    isAdmin.value = admin;
     if (!user) return;
     const chats = collection(db, 'chats');
     const visible = isAdmin.value ? chats : query(chats, where('memberIds', 'array-contains', user.uid));
@@ -42,7 +43,17 @@ if (auth) onIdTokenChanged(auth, async (user) => {
       }, report)
     ];
   } catch (error) {
-    if (current === revision) chatError.value = error.message;
+    if (current === revision) {
+      if (user?.uid !== account.value?.uid) {
+        unsubscribe.forEach((stop) => stop());
+        unsubscribe = [];
+        account.value = null;
+        isAdmin.value = false;
+        allChats.value = [];
+        unread.value = {};
+      }
+      chatError.value = error.message;
+    }
   } finally {
     if (current === revision) ready.value = true;
   }

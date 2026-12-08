@@ -84,14 +84,34 @@ Open the **Hosting URL** printed at the end of deployment, typically [https://bb
 
 ### Set up the first administrator
 
-Under **Authentication → Users**, create the first administrator's email/password account. If the account already exists, use its email in the command below. Install the Google Cloud CLI if `gcloud` is missing and sign in with an account that has Firebase Authentication admin permission.
+In [production Firebase Authentication → Users](https://console.firebase.google.com/project/bballconnector/authentication/users), create the first administrator's email/password account if it doesn't already exist. Use the exact email from that account in the grant command. If you need to set a new password for an existing account, use **Forgot password?** on the [production sign-in page](https://bballconnector.web.app).
+
+If your Mac reports `gcloud: command not found`, install the Google Cloud CLI with Homebrew:
+
+```sh
+brew install --cask gcloud-cli
+```
+
+From the BBall Connector project folder, run the following commands. Complete the browser sign-in with a Google account that has Firebase Authentication admin permission on `bballconnector` before running the grant. This creates Application Default Credentials for the script. Run this step even if you've already signed in with the Firebase CLI.
 
 ```sh
 gcloud auth application-default login
+gcloud auth application-default set-quota-project bballconnector
 npm run admin:grant -- your-email@example.com
 ```
 
 Sign in on the live site and check that **Admin** appears. If you were already signed in, sign out and back in to refresh your role. Under **Admin → Accounts**, enter a user's name and email to create their account and send a Firebase password setup link. Add them to a chat separately. A chat linked to a season gives its members access to that season's roster, schedule and game statistics. Ended seasons remain available for reference.
+
+### Troubleshoot production sign-in and permissions
+
+- **Check your email and password.** Verify the exact email in Firebase Authentication and use the password for BBall Connector. Use **Forgot password?** to reset it.
+- **Could not load the default credentials.** Run `gcloud auth application-default login`, finish the browser sign-in, and rerun the admin grant.
+- **Identity Toolkit requires a quota project.** Run `gcloud auth application-default set-quota-project bballconnector` and retry. The grant script also defaults its quota project to `bballconnector`.
+- **Missing or insufficient permissions after sign-in.** If you deployed only Hosting, publish the app's Firestore rules with the command below and refresh. If Firebase CLI authentication has expired, run `firebase login --reauth` first.
+
+```sh
+firebase deploy --only firestore:rules --project bballconnector
+```
 
 ### Publish a frontend-only update
 

@@ -41,15 +41,19 @@ async function run(action) {
   try { await action(); } catch (failure) { error.value = failure.message; }
   finally { busy.value = false; }
 }
-function save(action, form) {
+function save(action, form, onSaved) {
   return run(async () => {
-    await call(action, { ...form.value, id: form.value.id || null });
+    const saved = await call(action, { ...form.value, id: form.value.id || null });
+    onSaved?.(saved);
     form.value = null;
     notice.value = 'Saved.';
   });
 }
 const saveChat = () => save('saveChat', chat);
-const saveTeam = () => save('saveTeam', team);
+const saveTeam = () => save('saveTeam', team, (saved) => {
+  teams.value = [...teams.value.filter((item) => item.id !== saved.id), saved]
+    .sort((a, b) => a.name.localeCompare(b.name));
+});
 const savePlayer = () => save('savePlayer', player);
 function editChat(value) {
   chat.value = value ? { id: value.id, title: value.title, teamId: value.teamId || '', memberIds: [...value.memberIds] }
@@ -86,6 +90,16 @@ function removePlayer(value) {
     await call('deletePlayer', { id: value.id });
     if (player.value?.id === value.id) player.value = null;
     notice.value = 'Player deleted.';
+  });
+}
+
+function removeTeam(value) {
+  if (!confirm('Delete the team “' + value.name + '”?')) return;
+  run(async () => {
+    await call('deleteTeam', { id: value.id });
+    teams.value = teams.value.filter((item) => item.id !== value.id);
+    if (team.value?.id === value.id) team.value = null;
+    notice.value = 'Team deleted.';
   });
 }
 </script>
@@ -141,7 +155,13 @@ function removePlayer(value) {
         <div class="inline"><button :disabled="busy">Save team</button><button type="button" class="secondary" @click="team = null">Cancel</button></div>
       </form>
       <ul class="records">
-        <li v-for="item in teams" :key="item.id"><RouterLink :to="'/teams/' + item.id">{{ item.name }} · {{ item.startDate }}{{ item.endDate ? ' to ' + item.endDate : ' onwards' }}</RouterLink><button class="secondary" @click="team = { ...item }">Edit season</button></li>
+        <li v-for="item in teams" :key="item.id">
+          <RouterLink :to="'/teams/' + item.id">{{ item.name }} · {{ item.startDate }}{{ item.endDate ? ' to ' + item.endDate : ' onwards' }}</RouterLink>
+          <div class="inline">
+            <button class="secondary" :disabled="busy" @click="team = { ...item }">Edit season</button>
+            <button class="secondary" :disabled="busy" @click="removeTeam(item)">Delete</button>
+          </div>
+        </li>
       </ul>
     </template>
     <template v-else-if="tab === 'Players'">

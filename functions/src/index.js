@@ -11,6 +11,7 @@ const db = getFirestore(app);
 const auth = getAuth(app);
 const region = 'australia-southeast1';
 const teams = db.collection('teams');
+const teamNames = db.collection('teamNames');
 const players = db.collection('players');
 const chats = db.collection('chats');
 const callable = (handler, options) => onCall({ region, maxInstances: 5, ...options }, (request) => {
@@ -45,6 +46,7 @@ function imageFile(chatId, messageId) {
 
 const inboxFor = (uid, chatId) => db.doc('users/' + uid + '/chatInbox/' + chatId);
 const rows = (snapshot) => snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
+const teamNameRef = (name) => teamNames.doc(Buffer.from(name, 'utf8').toString('base64url'));
 
 export const inviteUser = adminOnly(async ({ email, name }) => {
   email = label(email, 254, 'Email').toLowerCase();
@@ -204,15 +206,48 @@ export const saveTeam = adminOnly(async (data) => {
   if (endDate && startDate > endDate) invalid('End date must be on or after the start date.');
   const ref = data.id ? teams.doc(identifier(data.id)) : teams.doc();
   await db.runTransaction(async (tx) => {
-    if (data.id) missing(await tx.get(ref), 'Team');
-    const games = await tx.get(ref.collection('games'));
-    if (games.docs.some((game) => {
-      const day = adelaideGameDate(game.get('startsAt'));
-      return day < startDate || (endDate && day > endDate);
-    })) invalid('The season dates must include its scheduled games.');
+    const current = data.id ? missing(await tx.get(ref), 'Team') : null;
+    const nameRef = teamNameRef(name);
+    const reservation = await tx.get(nameRef);
+    // Existing teams may predate the name reservation. Check those records too.
+    const matches = await tx.get(teams.where('name', '==', name).limit(2));
+    if ((reservation.exists && reservation.get('teamId') !== ref.id) ||
+      matches.docs.some((team) => team.id !== ref.id)) {
+      throw new HttpsError('already-exists', 'A team with this name already exists.');
+    }
+    const previousName = current && current.name !== name ? await tx.get(teamNameRef(current.name)) : null;
+    if (current) {
+      const games = await tx.get(ref.collection('games'));
+      if (games.docs.some((game) => {
+        const day = adelaideGameDate(game.get('startsAt'));
+        return day < startDate || (endDate && day > endDate);
+      })) invalid('The season dates must include its scheduled games.');
+    }
+    if (previousName?.exists && previousName.get('teamId') === ref.id) tx.delete(previousName.ref);
+    tx.set(nameRef, { teamId: ref.id });
     tx.set(ref, { name, startDate, endDate });
   });
-  return { id: ref.id };
+  return { id: ref.id, name, startDate, endDate };
+});
+
+export const deleteTeam = adminOnly(async (data) => {
+  const ref = teams.doc(identifier(data.id));
+  await db.runTransaction(async (tx) => {
+    const snapshot = await tx.get(ref);
+    if (!snapshot.exists) return;
+
+    const [linkedChats, roster, games, name] = await Promise.all([
+      tx.get(chats.where('teamId', '==', ref.id).limit(1)),
+      tx.get(ref.collection('roster').limit(1)),
+      tx.get(ref.collection('games').limit(1)),
+      tx.get(teamNameRef(snapshot.get('name')))
+    ]);
+    if (!linkedChats.empty || !roster.empty || !games.empty) {
+      throw new HttpsError('failed-precondition', 'A team with linked chats, roster players or scheduled games cannot be deleted.');
+    }
+    tx.delete(ref);
+    if (name.exists && name.get('teamId') === ref.id) tx.delete(name.ref);
+  });
 });
 
 export const savePlayer = adminOnly(async (data) => {
@@ -325,7 +360,7 @@ export const deleteDevelopmentData = adminOnly(async ({ confirm }) => {
     // Inbox counters and receipts are chat data. Keep the user documents and Auth accounts.
     const userRefs = await db.collection('users').listDocuments();
     for (const user of userRefs) await db.recursiveDelete(user.collection('chatInbox'));
-    for (const collection of [chats, teams, players]) await db.recursiveDelete(collection);
+    for (const collection of [chats, teams, teamNames, players]) await db.recursiveDelete(collection);
     const [files] = await imageBucket().getFiles({ prefix: 'chat-images/' });
     for (const file of files) await file.delete({ ignoreNotFound: true });
     return { deleted: true };

@@ -52,6 +52,15 @@ async function change() {
   });
 }
 
+async function refreshAccess() {
+  await run(async () => {
+    const token = await account.value.getIdTokenResult(true);
+    notice.value = token.claims.admin === true
+      ? 'Administrator access confirmed.'
+      : 'This account currently has member access.';
+  });
+}
+
 async function logout() {
   await run(async () => {
     await signOut(auth);
@@ -64,7 +73,7 @@ async function logout() {
 
 <template>
   <header class="top">
-    <RouterLink class="brand" to="/"><span class="brand-icon" aria-hidden="true">◉</span> BBall Connector</RouterLink>
+    <RouterLink class="brand" to="/"><img class="brand-icon" src="/app-icon.png" alt="" width="32" height="32"> BBall Connector</RouterLink>
     <nav v-if="account" aria-label="Account">
       <RouterLink v-if="isAdmin" to="/admin" @click="settings = false">Admin</RouterLink>
       <button class="quiet" type="button" :aria-expanded="settings" @click="settings = !settings; error = notice = ''">Account</button>
@@ -100,6 +109,10 @@ async function logout() {
     <main class="content">
       <section v-if="settings" class="panel settings">
         <h1>Account</h1><p>{{ account.email }}</p>
+        <div class="inline">
+          <span class="pill">{{ isAdmin ? 'Administrator' : 'Member' }}</span>
+          <button type="button" class="secondary" :disabled="busy" @click="refreshAccess">Refresh access</button>
+        </div>
         <form @submit.prevent="change">
           <label>Current password <input v-model="password" required type="password" autocomplete="current-password"></label>
           <label>New password <input v-model="newPassword" required type="password" minlength="6" autocomplete="new-password"></label>

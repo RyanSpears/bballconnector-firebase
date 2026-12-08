@@ -102,6 +102,25 @@ test('an already open chat receives another member’s new post', async () => {
   }
 });
 
+test('team names are unique and only unused teams can be deleted', async () => {
+  const season = { name: 'Unique team', startDate: '2026-01-01' };
+  const attempts = await Promise.allSettled([
+    admin.call('saveTeam', season), admin.call('saveTeam', season)
+  ]);
+  assert.equal(attempts.filter(({ status }) => status === 'fulfilled').length, 1);
+  assert.equal(attempts.find(({ status }) => status === 'rejected').reason.code, 'functions/already-exists');
+  const { id } = attempts.find(({ status }) => status === 'fulfilled').value;
+  await admin.call('saveTeam', { ...season, id, endDate: '2026-12-31' });
+  await assert.rejects(member.call('deleteTeam', { id }), { code: 'functions/permission-denied' });
+  await admin.call('deleteTeam', { id });
+  const recreated = await admin.call('saveTeam', season);
+  assert.notEqual(recreated.id, id);
+  await admin.call('saveChat', {
+    title: 'Linked team chat', memberIds: [admin.uid], teamId: recreated.id
+  });
+  await assert.rejects(admin.call('deleteTeam', { id: recreated.id }), { code: 'functions/failed-precondition' });
+});
+
 test('development reset requires admin confirmation and preserves accounts', async () => {
   const confirm = 'DELETE DATA';
   const before = await admin.call('listAccounts');

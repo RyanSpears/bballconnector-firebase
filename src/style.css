@@ -40,8 +40,8 @@ small { color: var(--muted); }
 .top nav, .inline { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
 .top a { color: white; }
 .top :focus-visible { outline-color: var(--gold); }
-.brand { font-size: 1.15rem; font-weight: 760; letter-spacing: -.025em; text-decoration: none; }
-.brand-icon { color: var(--gold); margin-right: .35rem; }
+.brand { display: inline-flex; align-items: center; gap: .35rem; font-size: 1.15rem; font-weight: 760; letter-spacing: -.025em; text-decoration: none; }
+.brand-icon { display: block; flex: none; border-radius: 5px; }
 .layout { display: grid; grid-template-columns: minmax(215px, 255px) minmax(0, 1fr); gap: 1.25rem; max-width: 1340px; margin: auto; padding: 1.25rem; align-items: start; }
 .sidebar { background: var(--surface); border: 1px solid var(--line); border-radius: 11px; padding: .8rem; }
 .sidebar-title { display: flex; justify-content: space-between; padding: .45rem .55rem .85rem; }

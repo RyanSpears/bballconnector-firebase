@@ -15,6 +15,8 @@ if (local) {
   process.env.FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099';
 } else if (process.env.FIREBASE_AUTH_EMULATOR_HOST) {
   throw new Error('Unset FIREBASE_AUTH_EMULATOR_HOST before granting a production role.');
+} else {
+  process.env.GOOGLE_CLOUD_QUOTA_PROJECT ??= projectId;
 }
 const auth = getAuth(initializeApp(local ? { projectId } : { projectId, credential: applicationDefault() }));
 
@@ -36,5 +38,8 @@ if (local) {
 } else {
   const user = await auth.getUserByEmail(email);
   await auth.setCustomUserClaims(user.uid, { ...user.customClaims, admin: true });
-  console.log('System administrator access granted to ' + user.email + '. Sign out and back in to refresh the role.');
+  const updated = await auth.getUser(user.uid);
+  if (updated.customClaims?.admin !== true) throw new Error('Firebase did not confirm the admin claim.');
+  console.log('System administrator access verified for ' + updated.email + ' on ' + projectId +
+    '. Sign out and back in to refresh the role.');
 }
