@@ -78,7 +78,7 @@ npm --prefix functions ci
 npm run deploy
 ```
 
-The deploy script builds the Vue app into `dist/`, checks the production web configuration and deploys Hosting, Firestore rules and indexes, Storage rules and the Sydney Cloud Functions to `bballconnector`. The repository already contains `firebase.json` with the Hosting directory and Vue route rewrite.
+The deploy script checks the production web configuration, builds the Vue app into `dist/` and deploys Hosting, Firestore rules and indexes, Storage rules and the Sydney Cloud Functions to `bballconnector`. The repository already contains `firebase.json` with the Hosting directory and Vue route rewrite.
 
 Open the **Hosting URL** printed at the end of deployment, typically [https://bballconnector.web.app](https://bballconnector.web.app). Check that the sign-in screen loads.
 
@@ -98,11 +98,10 @@ Sign in on the live site and check that **Admin** appears. If you were already s
 For changes limited to the web UI, such as CSS, run:
 
 ```sh
-npm run build
-firebase deploy --only hosting --project bballconnector
+npm run deploy:hosting
 ```
 
-Keep `.env.production.local` populated for every production build. If the update also changes Cloud Functions, Firestore rules or indexes, or Storage rules, use `npm run deploy`.
+Both deploy commands read `.env.production.local` before building. The file uses one `VITE_FIREBASE_...` assignment per line, as shown in `.env.example`. If Hosting displays **Setup required**, check that these assignments are present and rerun `npm run deploy:hosting`. If the update also changes Cloud Functions, Firestore rules or indexes, or Storage rules, use `npm run deploy`.
 
 See the [Firebase Hosting quickstart](https://firebase.google.com/docs/hosting/quickstart) for the CLI workflow.
 
