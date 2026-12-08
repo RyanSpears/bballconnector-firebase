@@ -1,0 +1,20 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function admin() { return signedIn() && request.auth.token.get('admin', false) == true; }
+    function member(chatId) {
+      return signedIn() &&
+        request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.memberIds;
+    }
+    match /chats/{chatId} {
+      allow read: if admin() || (signedIn() && request.auth.uid in resource.data.memberIds);
+      match /messages/{messageId} { allow read: if member(chatId); }
+    }
+    match /users/{uid}/chatInbox/{chatId} {
+      allow read: if signedIn() && request.auth.uid == uid;
+    }
+    match /teams/{teamId} { allow read: if admin(); }
+    match /players/{playerId} { allow read: if admin(); }
+  }
+}
