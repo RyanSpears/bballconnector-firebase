@@ -58,22 +58,53 @@ npm run test:emulators
 
 Stop the running emulators before running `npm run test:emulators`. The integration suite starts its own demo Firebase services and shuts them down when it finishes.
 
-## Deploy to the existing Firebase project
+## Deploy to Firebase Hosting
+
+Run the deployment from Terminal or Ghostty on your Mac, in the BBall Connector project folder. Use the Google account that manages the `bballconnector` Firebase project.
+
+### First deployment
 
 1. Confirm `bballconnector` has a registered web app, a default Firestore database, a default Cloud Storage bucket and Blaze billing.
 2. In **Firebase Authentication**, enable **Email/Password** and turn off end-user account creation under **Settings → User actions**. Confirm this setting before publishing. If the console prompts for Firebase Authentication with Identity Platform to expose this setting, complete the upgrade before enabling access. Only administrative account creation should be enabled.
-3. Copy `.env.example` to `.env.production.local`. Fill the web SDK values from **Project settings → General → Your apps → SDK setup and configuration**. These values belong to the BBall Connector web app. The Firebase CLI can also show them with `firebase apps:sdkconfig WEB --project bballconnector`.
-4. Verify the Firebase CLI is signed in as the Google account that manages the project. If prompted for reauthentication, run `firebase login --reauth`.
+3. If `.env.production.local` doesn't exist, create it with `cp -n .env.example .env.production.local`. Fill in the web SDK values from **Project settings → General → Your apps → BBall Connector Web → SDK setup and configuration**. Match the six `VITE_FIREBASE_*` entries to `apiKey`, `authDomain`, `projectId`, `storageBucket`, `messagingSenderId` and `appId` from your web app's configuration.
+4. If `firebase --version` reports that the command is missing, install the CLI with `npm install -g firebase-tools`. Run `firebase login`, then `firebase projects:list` and check that `bballconnector` appears. If an existing login needs to be refreshed, run `firebase login --reauth`.
 5. Ensure the Cloud Functions runtime service account can use Firestore and manage Authentication users and storage objects. If those roles are not already assigned, grant **Cloud Datastore User** and **Firebase Authentication Admin** on this project and **Storage Object User** on its image bucket.
-6. Deploy with `npm run deploy`. This targets `bballconnector` and deploys Hosting, Firestore rules, Storage rules and the Sydney functions.
-7. Under **Authentication → Users**, create the first administrator's email/password account. Grant its app role with the commands below. Use Google Cloud credentials with Firebase Authentication admin permission, then sign out and back in if already signed in.
+6. Install dependencies and deploy from the project folder.
+
+```sh
+cd /Users/ryanspears/Documents/Development/Projects/bballconnector
+npm ci
+npm --prefix functions ci
+npm run deploy
+```
+
+The deploy script builds the Vue app into `dist/`, checks the production web configuration and deploys Hosting, Firestore rules and indexes, Storage rules and the Sydney Cloud Functions to `bballconnector`. The repository already contains `firebase.json` with the Hosting directory and Vue route rewrite.
+
+Open the **Hosting URL** printed at the end of deployment, typically [https://bballconnector.web.app](https://bballconnector.web.app). Check that the sign-in screen loads.
+
+### Set up the first administrator
+
+Under **Authentication → Users**, create the first administrator's email/password account. If the account already exists, use its email in the command below. Install the Google Cloud CLI if `gcloud` is missing and sign in with an account that has Firebase Authentication admin permission.
 
 ```sh
 gcloud auth application-default login
 npm run admin:grant -- your-email@example.com
 ```
 
-Open the Hosting URL printed by the deploy command. Under **Admin → Accounts**, enter a user's name and email to create their account and send a Firebase password setup link. Add them to a chat separately. A chat linked to a season gives its members access to that season's roster, schedule and game statistics. Ended seasons remain available for reference.
+Sign in on the live site and check that **Admin** appears. If you were already signed in, sign out and back in to refresh your role. Under **Admin → Accounts**, enter a user's name and email to create their account and send a Firebase password setup link. Add them to a chat separately. A chat linked to a season gives its members access to that season's roster, schedule and game statistics. Ended seasons remain available for reference.
+
+### Publish a frontend-only update
+
+For changes limited to the web UI, such as CSS, run:
+
+```sh
+npm run build
+firebase deploy --only hosting --project bballconnector
+```
+
+Keep `.env.production.local` populated for every production build. If the update also changes Cloud Functions, Firestore rules or indexes, or Storage rules, use `npm run deploy`.
+
+See the [Firebase Hosting quickstart](https://firebase.google.com/docs/hosting/quickstart) for the CLI workflow.
 
 ## Access and limits
 
